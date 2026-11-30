@@ -14,6 +14,16 @@
     castle:{name:'Castle Fire',         file:'data/cells_castle.json', ignition:'August 19, 2020'}
   };
   var cache={};
+
+var QS=new URLSearchParams(location.search);
+var STUDY=QS.has('study');                                   // ?study
+if(QS.get('fire')&&FIRES[QS.get('fire')])cur.fire=QS.get('fire');   // ?fire=north
+if(STUDY)document.body.classList.add('study');
+var STUDY_CELLS={                                           // [ix,iy] of the cells marked A, B and C in 2025
+  dixie:{2025:{A:[60,54],B:[17,55],C:[5,48]}},
+  north:{2025:{A:[35,22],B:[42,35],C:[56,32]}}
+};
+var markers=[];
   
   var ENC={ //various encoding for severity to play around with
     alpha:  {1:{op:1,  wire:false,n:1}, 2:{op:.55,wire:false,n:1}, 3:{op:.2, wire:false,n:1}},
@@ -148,6 +158,8 @@
   
   function buildPanel(){
     // column width slider
+    $('fire').value=cur.fire;
+    $('fire').addEventListener('change',function(e){switchFire(e.target.value)});
     $('ramp').style.background='linear-gradient(90deg,'+STOPS_CSS[cur.pal]+')'
     var wi=$('cw');wi.value=cur.w;$('cwv').textContent=cur.w.toFixed(2)+'×';
     wi.addEventListener('input',function(){cur.w=+wi.value;$('cwv').textContent=cur.w.toFixed(2)+'×';rebuild()});
@@ -203,6 +215,21 @@
         add(A.toFixed(2)+'°N',new THREE.Vector3(g.nx,0,z),'ax-z');
       }
     }
+
+
+    function buildMarkers(){
+      markers.forEach(function(o){o.el.remove()});markers=[];
+      if(!STUDY)return;
+      var set=(STUDY_CELLS[cur.fire]||{})[cur.year];if(!set)return;
+      Object.keys(set).forEach(function(k){
+        var ix=set[k][0],iy=set[k][1];
+        var c=D.cells.filter(function(c){return c.year===cur.year&&c.ix===ix&&c.iy===iy})[0];
+        if(!c)return;
+        var hh=Math.max(.15,c.sr_plot*H);                       // top of that cell's bar
+        var el=document.createElement('div');el.className='lbl mk';el.textContent=k;stage.appendChild(el);
+        markers.push({el:el,v:new THREE.Vector3(ix+.5,hh+3,(D.meta.grid.ny-1-iy)+.5)});
+      });
+    }
   
   function setYear(y){
     cur.year=y;var s=D.meta.slider.filter(function(x){return x.year===y})[0];
@@ -211,7 +238,7 @@
     $('yrNote').textContent=(s.has_data&&s.note)?s.note:'';
     var nd=$('nodata');
     if(!s.has_data){nd.style.display='flex';nd.textContent=y+': '+(s.note||'no data')+'. '+FIRES[cur.fire].name+' has no usable summer GEDI data this year, so no columns are drawn.'}else nd.style.display='none';
-    rebuild();stats();
+    rebuild();stats();buildMarkers();
   }
   
   //change the fire using the toggle
@@ -291,13 +318,13 @@
     var hit=raycaster.intersectObjects(meshes,false)[0],tip=$('tip');
     if(!hit||hit.instanceId==null){tip.style.display='none';return}
     var c=cellsByMesh[meshes.indexOf(hit.object)][hit.instanceId];
-    tip.innerHTML='<b>'+c.sev+' severity</b><br>Structural ratio: '+c.sr.toFixed(2)+(c.clipped?' (clipped in plot)':'')+'<br>NDVI ratio: '+c.nr.toFixed(2);
+    tip.innerHTML='<b>'+c.sev+' severity</b><br>Structural ratio: '+c.sr.toFixed(2)+(c.clipped?' (clipped in plot)':'')+(c.struct_beyond?' · beyond floor':' · inside floor')+'<br>NDVI ratio: '+c.nr.toFixed(2);
     tip.style.display='block';var sr=stage.getBoundingClientRect();
     tip.style.left=Math.min(e.clientX-sr.left+14,sr.width-240)+'px';tip.style.top=Math.max(4,e.clientY-sr.top+14)+'px';
     
     //for the lat/long labels
     var c=cellsByMesh[meshes.indexOf(hit.object)][hit.instanceId],k=cellKm(c.lat);
-    tip.innerHTML='<b>'+c.sev+' severity</b><br>Structural ratio: '+c.sr.toFixed(2)+(c.clipped?' (clipped in plot)':'')+'<br>NDVI ratio: '+c.nr.toFixed(2)
+    tip.innerHTML='<b>'+c.sev+' severity</b><br>Structural ratio: '+c.sr.toFixed(2)+(c.clipped?' (clipped in plot)':'')+(c.struct_beyond?' · beyond floor':' · inside floor')+'<br>NDVI ratio: '+c.nr.toFixed(2)
       +'<br> Cell Center: '+Math.abs(c.lat).toFixed(3)+'°N, '+Math.abs(c.lon).toFixed(3)+'°W'
       +'<br>Cell spans '+k[0].toFixed(2)+' × '+k[1].toFixed(2)+' km ('+k[2].toFixed(2)+' km²)';
   }
@@ -305,6 +332,7 @@
   function placeLabels(){
     var g=D.meta.grid,a=proj(new THREE.Vector3(g.nx,D.meta.noise_floor_plane_z*H,0)),b=proj(new THREE.Vector3(g.nx,D.meta.r1_plane_z*H,0));
     var n=$('nf-l'),r=$('r1-l');n.style.left=a[0]+'px';n.style.top=a[1]+'px';r.style.left=b[0]+'px';r.style.top=b[1]+'px';
+    markers.forEach(function(a){var p=proj(a.v);a.el.style.left=p[0]+'px';a.el.style.top=p[1]+'px'});
     axis.forEach(function(a){var p=proj(a.v);a.el.style.left=p[0]+'px';a.el.style.top=p[1]+'px'});
   }
   function onResize(){
