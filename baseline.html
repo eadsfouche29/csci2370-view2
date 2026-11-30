@@ -19,6 +19,7 @@ h1{margin:0 0 4px;font:700 20px/1.2 Inter,system-ui,sans-serif}
 .rowtitle{font:700 13px/1.2 Inter,system-ui,sans-serif;color:var(--mut);margin:6px 0 -4px}
 .cell{position:relative}
 canvas{display:block;width:100%;background:var(--stage);border:1px solid var(--line);border-radius:4px}
+.bartitle{margin-top:6px;font-size:12px;font-weight:600;color:var(--ink)}
 .bar{height:10px;border-radius:2px;margin:6px 0 2px;border:1px solid var(--line)}
 .barlab{display:flex;justify-content:space-between;color:var(--mut);font-size:12px}
 .keys{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 0;font-size:12px;color:var(--mut)}
@@ -93,19 +94,19 @@ function go(D){
   // ---- row 1: structure
   rowTitle('1 · Canopy structure: GEDI RH95 ratio (post ÷ pre)');
   years.forEach(function(y){var d=mapPanel('struct',y);
-    d.insertAdjacentHTML('beforeend','<div class="bar" style="background:'+css(STRUCT)+'"></div><div class="barlab" style="position:relative;height:14px"><span style="position:absolute;left:0">0 (lost)</span><span style="position:absolute;left:66.7%;transform:translateX(-50%)">R = 1 (no change)</span><span style="position:absolute;right:0">≥1.5</span></div>')});
+    d.insertAdjacentHTML('beforeend','<div class="bartitle">Structural ratio (RH95 post ÷ pre)</div><div class="bar" style="background:'+css(STRUCT)+'"></div><div class="barlab" style="position:relative;height:14px"><span style="position:absolute;left:0">0 (lost)</span><span style="position:absolute;left:66.7%;transform:translateX(-50%)">R = 1 (no change)</span><span style="position:absolute;right:0">≥1.5</span></div>')});
   // ---- row 2: NDVI
   rowTitle('2 · Greenness: NDVI ratio (post ÷ pre)');
   years.forEach(function(y){var d=mapPanel('ndvi',y);
-    d.insertAdjacentHTML('beforeend','<div class="bar" style="background:'+css(H3)+'"></div><div class="barlab"><span>'+rp[0].toFixed(1)+'</span><span>'+((rp[0]+rp[1])/2).toFixed(1)+'</span><span>'+rp[1].toFixed(1)+'</span></div>')});
+    d.insertAdjacentHTML('beforeend','<div class="bartitle">NDVI ratio (post ÷ pre)</div><div class="bar" style="background:'+css(H3)+'"></div><div class="barlab"><span>'+rp[0].toFixed(1)+'</span><span>'+((rp[0]+rp[1])/2).toFixed(1)+'</span><span>'+rp[1].toFixed(1)+'</span></div>')});
   // ---- row 3: noise floor (separate uncertainty panel, as in de Conto et al. Fig. 3b)
   rowTitle('3 · Uncertainty: could the structure change just be noise? (dark = certain it is real, pale = could be noise)');
   years.forEach(function(y){var d=mapPanel('noise',y);
-    d.insertAdjacentHTML('beforeend','<div class="bar" style="background:'+css([0,.1,.2,.3,.4,.5,.6,.7,.8,.9,1].map(function(u){return [u,ramp(MAGMA,0.95*u)]}))+'"></div><div class="barlab" style="position:relative;height:28px"><span style="position:absolute;left:0">low uncertainty<br>(far beyond the floor)</span><span style="position:absolute;left:60%;transform:translateX(-50%);text-align:center">noise floor<br>(1× below R = 1)</span><span style="position:absolute;right:0;text-align:right">high uncertainty<br>(no loss)</span></div><div class="stat">Same color scheme as the uncertainty map in de Conto et al. (2024) Fig. 3b, but here uncertainty means how likely the structural change is just measurement noise.</div>')});
+    d.insertAdjacentHTML('beforeend','<div class="bartitle">Uncertainty (could the change be noise?)</div><div class="bar" style="background:'+css([0,.1,.2,.3,.4,.5,.6,.7,.8,.9,1].map(function(u){return [u,ramp(MAGMA,0.95*u)]}))+'"></div><div class="barlab" style="position:relative;height:28px"><span style="position:absolute;left:0">low uncertainty<br>(far beyond the floor)</span><span style="position:absolute;left:60%;transform:translateX(-50%);text-align:center">noise floor<br>(1× below R = 1)</span><span style="position:absolute;right:0;text-align:right">high uncertainty<br>(no loss)</span></div><div class="stat">Uncertainty here means how likely the structure change is just measurement noise.</div>')});
   // ---- row 4: severity
   rowTitle('4 · Burn severity (dNBR class)');
   years.forEach(function(y,i){var d=mapPanel('sev',y);
-    d.insertAdjacentHTML('beforeend','<div class="keys">'+SEVN.map(function(k){return '<span><i style="background:'+SEVC[k]+'"></i>'+k+'</span>'}).join('')+'</div>');
+    d.insertAdjacentHTML('beforeend','<div class="bartitle">Burn severity (dNBR class)</div><div class="keys">'+SEVN.map(function(k){return '<span><i style="background:'+SEVC[k]+'"></i>'+k+'</span>'}).join('')+'</div>');
     var sm=m.summary[y].share_struct_beyond_by_severity,cs=byYear[y],nb=cs.filter(function(c){return c.struct_beyond}).length;
     d.insertAdjacentHTML('beforeend','<div class="stat"><b>'+Math.round(100*nb/cs.length)+'%</b> of burned cells beyond the structural noise floor · high <b>'+Math.round(100*sm.high)+'%</b> · moderate <b>'+Math.round(100*sm.moderate)+'%</b> · low <b>'+Math.round(100*sm.low)+'%</b></div>')});
   // ---- row 4: scatter
@@ -116,7 +117,7 @@ function go(D){
 
   // ---- geometry
   function layoutMap(p){
-    var W=p.cv.clientWidth,pad={l:56,r:8,t:8,b:30},iw=W-pad.l-pad.r;
+    var W=p.cv.clientWidth,pad={l:70,r:8,t:8,b:48},iw=W-pad.l-pad.r;
     var ch=iw/(g.nx*asp),cw=ch*asp,ih=ch*g.ny;
     p.geom={W:W,Hh:ih+pad.t+pad.b,pad:pad,cw:cw,ch:ch};
   }
@@ -143,6 +144,9 @@ function go(D){
     for(i=0;i<4;i++){var fx=(.06+.88*i/3);lon=g.lon0+fx*g.nx/120;ctx.fillText(Math.abs(lon).toFixed(2)+'°W',G.pad.l+fx*iw,G.pad.t+ih+4)}
     ctx.textAlign='right';ctx.textBaseline='middle';
     for(i=0;i<4;i++){var fy=(.06+.88*i/3);lat=g.lat0+(1-fy)*g.ny/120;ctx.fillText(lat.toFixed(2)+'°N',G.pad.l-4,G.pad.t+fy*ih)}
+    // axis titles
+    ctx.textAlign='center';ctx.textBaseline='top';ctx.fillText('Longitude (°W)',G.pad.l+iw/2,G.pad.t+ih+22);
+    ctx.save();ctx.translate(12,G.pad.t+ih/2);ctx.rotate(-Math.PI/2);ctx.textAlign='center';ctx.textBaseline='top';ctx.fillText('Latitude (°N)',0,0);ctx.restore();
   }
 
   function drawMap(p){
@@ -173,7 +177,7 @@ function go(D){
     [0,.5,1,1.5].forEach(function(x){ctx.fillText(x.toFixed(1),sx(p,x),t+h+3)});
     ctx.fillText('Structural ratio (RH95 post ÷ pre)',l+w/2,t+h+17);
     ctx.textAlign='right';ctx.textBaseline='middle';[0,.5,1,1.5].forEach(function(y){ctx.fillText(y.toFixed(1),l-4,sy(p,y))});
-    ctx.save();ctx.translate(11,t+h/2);ctx.rotate(-Math.PI/2);ctx.textAlign='center';ctx.textBaseline='top';ctx.fillText('NDVI ratio',0,-4);ctx.restore();
+    ctx.save();ctx.translate(11,t+h/2);ctx.rotate(-Math.PI/2);ctx.textAlign='center';ctx.textBaseline='top';ctx.fillText('NDVI ratio (post ÷ pre)',0,-4);ctx.restore();
   }
 
   function draw(p){(p.kind==='scatter'?drawScatter:drawMap)(p)}
