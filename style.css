@@ -35,6 +35,14 @@ input[type=range]{width:100%;accent-color:var(--ink)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 
+/* study mode */
+.study #stats{display:none}                     /* the numbers would answer the questions */
+.study #fire{pointer-events:none;-webkit-appearance:none;appearance:none;border:0;background:none}
+.lbl.mk{display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;
+  background:#fff;color:#1F2A37;border:2px solid #1F2A37;font:700 13px/1 Inter,system-ui,sans-serif;
+  transform:translate(-50%,-100%);pointer-events:none}
+
+
 /* title for website */
 h1 select{font:inherit;color:inherit;background:transparent;border:0;border-bottom:2px dashed var(--line);border-radius:0;padding:0 2px;cursor:pointer}
 h1 select:hover{border-bottom-color:var(--ink)}
