@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>2D: Dixie Fire post-fire recovery</title>
+<title>2D baseline: Dixie Fire post-fire recovery</title>
 <style>
 :root{--bg:#fff;--panel:#F6F7F9;--ink:#1F2A37;--mut:#6B7685;--line:#C9CED6;--stage:#ECEFF2;--orange:#D9480F}
 @media (prefers-color-scheme:dark){:root{--bg:#14181D;--panel:#1B2128;--ink:#E6EAF0;--mut:#9AA6B4;--line:#323B46;--stage:#1F252C}}
@@ -27,6 +27,8 @@ canvas{display:block;width:100%;background:var(--stage);border:1px solid var(--l
 .stat b{color:var(--ink)}
 #tip{position:fixed;display:none;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:6px 8px;font-size:13px;line-height:1.35;max-width:250px;z-index:5;box-shadow:0 2px 8px rgba(0,0,0,.15)}
 .err{padding:20px;color:#b00020}
+.about{display:none;margin:28px 0 8px;padding-top:12px;border-top:1px solid var(--line);color:var(--mut);font-size:12px;max-width:900px}
+.about b{color:var(--ink)}
 </style>
 </head>
 <body>
@@ -35,21 +37,29 @@ canvas{display:block;width:100%;background:var(--stage);border:1px solid var(--l
   <p class="sub">Each year is a column. Every panel shows the same 1/120° cells. Structure, greenness (NDVI), severity and noise floor are shown in separate panels.</p>
   <p class="ign"><b>Ignition:</b> July 14, 2021 &nbsp;·&nbsp; Hover any cell to highlight it in every panel.</p>
   <div id="root" class="grid"></div>
+  <p class="about" id="about"><b>About this baseline.</b> A conventional gridded-map baseline: one map per quantity, one column per year, and a 1:1 scatterplot, following Burns et al. (2024). The noise-floor panel borrows de Conto et al.'s (2024) convention of a separate uncertainty map, dark for low uncertainty. Ours differs: it is a distance from a threshold set from unburned reference cells, not a model prediction interval. It adopts their conventions rather than reproducing a figure, and adds tooltips and linked highlighting that their static figures lack.</p>
 </div>
 <div id="tip"></div>
 <script>
 (function(){
 'use strict';
 var FILE='data/cells_dixie.json';
+if(/[?&]about\b/.test(location.search))document.getElementById('about').style.display='block';   // notes for readers; hidden from study participants
 var H3=[[0,'#D9480F'],[.33,'#F5D431'],[.66,'#8FD16A'],[1,'#0B5A32']];           // same ramp as the 3D view
-var STRUCT=[[0,'#CDBFE6'],[.667,'#5E86C7'],[1,'#10254D']];                          // one-hue blue for structure
+var STRUCT=[[0,'#440154'],[.25,'#3B528B'],[.5,'#21918C'],[.75,'#5EC962'],[1,'#FDE725']];   // viridis, as in the two papers
 var SEVC={high:'#4a1d0a','moderate':'#b3541e','low':'#e9b27c','very low':'#f6e3cf'};
+var MAGMA=[[0,'#000004'],[.1,'#140E36'],[.2,'#3B0F70'],[.3,'#641A80'],[.4,'#8C2981'],[.5,'#B73779'],[.6,'#DE4968'],[.7,'#F7705C'],[.8,'#FE9F6D'],[.9,'#FECF92'],[1,'#FCFDBF']]; // same ramp family as de Conto et al. Fig. 3b
+var NOISE_MAX=2.5;                                                                  // cells 2.5x the floor or further below R = 1 count as fully certain
 var SEVN=['high','moderate','low','very low'];
 function hex(h){return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]}
 function ramp(stops,t){t=Math.max(0,Math.min(1,t));
   for(var i=1;i<stops.length;i++){if(t<=stops[i][0]){var a=stops[i-1],b=stops[i],u=(t-a[0])/(b[0]-a[0]),A=hex(a[1]),B=hex(b[1]);
     return 'rgb('+Math.round(A[0]+(B[0]-A[0])*u)+','+Math.round(A[1]+(B[1]-A[1])*u)+','+Math.round(A[2]+(B[2]-A[2])*u)+')'}}
   return stops[stops.length-1][1]}
+function uncertainty(z){ // 0 = certain the loss is real (far beyond the floor), 1 = could be noise (no loss, or inside the floor)
+  return 1-Math.max(0,Math.min(1,z/NOISE_MAX));
+}
+function noiseColor(z){return ramp(MAGMA,0.95*uncertainty(z))}   // dark = low uncertainty, pale = high, as in de Conto et al.
 function css(stops){return 'linear-gradient(90deg,'+stops.map(function(s){return s[1]+' '+Math.round(s[0]*100)+'%'}).join(',')+')'}
 function v(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
 
@@ -81,21 +91,25 @@ function go(D){
   }
 
   // ---- row 1: structure
-  rowTitle('1 · Canopy structure: GEDI RH95 ratio (post ÷ pre). Orange dot = beyond the noise floor');
+  rowTitle('1 · Canopy structure: GEDI RH95 ratio (post ÷ pre)');
   years.forEach(function(y){var d=mapPanel('struct',y);
     d.insertAdjacentHTML('beforeend','<div class="bar" style="background:'+css(STRUCT)+'"></div><div class="barlab" style="position:relative;height:14px"><span style="position:absolute;left:0">0 (lost)</span><span style="position:absolute;left:66.7%;transform:translateX(-50%)">R = 1 (no change)</span><span style="position:absolute;right:0">≥1.5</span></div>')});
   // ---- row 2: NDVI
   rowTitle('2 · Greenness: NDVI ratio (post ÷ pre)');
   years.forEach(function(y){var d=mapPanel('ndvi',y);
     d.insertAdjacentHTML('beforeend','<div class="bar" style="background:'+css(H3)+'"></div><div class="barlab"><span>'+rp[0].toFixed(1)+'</span><span>'+((rp[0]+rp[1])/2).toFixed(1)+'</span><span>'+rp[1].toFixed(1)+'</span></div>')});
-  // ---- row 3: severity
-  rowTitle('3 · Burn severity (dNBR class)');
+  // ---- row 3: noise floor (separate uncertainty panel, as in de Conto et al. Fig. 3b)
+  rowTitle('3 · Uncertainty: could the structure change just be noise? (dark = certain it is real, pale = could be noise)');
+  years.forEach(function(y){var d=mapPanel('noise',y);
+    d.insertAdjacentHTML('beforeend','<div class="bar" style="background:'+css([0,.1,.2,.3,.4,.5,.6,.7,.8,.9,1].map(function(u){return [u,ramp(MAGMA,0.95*u)]}))+'"></div><div class="barlab" style="position:relative;height:28px"><span style="position:absolute;left:0">low uncertainty<br>(far beyond the floor)</span><span style="position:absolute;left:60%;transform:translateX(-50%);text-align:center">noise floor<br>(1× below R = 1)</span><span style="position:absolute;right:0;text-align:right">high uncertainty<br>(no loss)</span></div><div class="stat">Same color scheme as the uncertainty map in de Conto et al. (2024) Fig. 3b, but here uncertainty means how likely the structural change is just measurement noise.</div>')});
+  // ---- row 4: severity
+  rowTitle('4 · Burn severity (dNBR class)');
   years.forEach(function(y,i){var d=mapPanel('sev',y);
     d.insertAdjacentHTML('beforeend','<div class="keys">'+SEVN.map(function(k){return '<span><i style="background:'+SEVC[k]+'"></i>'+k+'</span>'}).join('')+'</div>');
     var sm=m.summary[y].share_struct_beyond_by_severity,cs=byYear[y],nb=cs.filter(function(c){return c.struct_beyond}).length;
     d.insertAdjacentHTML('beforeend','<div class="stat"><b>'+Math.round(100*nb/cs.length)+'%</b> of burned cells beyond the structural noise floor · high <b>'+Math.round(100*sm.high)+'%</b> · moderate <b>'+Math.round(100*sm.moderate)+'%</b> · low <b>'+Math.round(100*sm.low)+'%</b></div>')});
   // ---- row 4: scatter
-  rowTitle('4 · Greenness vs. structure, one point per cell');
+  rowTitle('5 · Greenness vs. structure, one point per cell');
   years.forEach(function(y){var d=cell(),cv=document.createElement('canvas');d.appendChild(cv);root.appendChild(d);
     panels.push({kind:'scatter',year:y,cv:cv,ctx:cv.getContext('2d'),cells:byYear[y]});
     d.insertAdjacentHTML('beforeend','<div class="stat">Dashed orange = structural noise floor (R = '+floor.toFixed(2)+'). Dotted = R = 1. Grey diagonal = equal change in both. Color = severity.</div>')});
@@ -119,6 +133,7 @@ function go(D){
   function colorFor(kind,c){
     if(kind==='struct')return ramp(STRUCT,c.sr/CLIP*1);
     if(kind==='ndvi')return ramp(H3,(c.nr-rp[0])/(rp[1]-rp[0]));
+    if(kind==='noise')return noiseColor(c.sz);
     return SEVC[c.sev]||'#999';
   }
 
@@ -135,10 +150,6 @@ function go(D){
     var iw=G.cw*g.nx,ih=G.ch*g.ny;
     ctx.strokeStyle=v('--line');ctx.lineWidth=1;ctx.strokeRect(G.pad.l+.5,G.pad.t+.5,iw,ih);
     p.cells.forEach(function(c){var q=px(p,c);ctx.fillStyle=colorFor(p.kind,c);ctx.fillRect(q[0],q[1],G.cw+.4,G.ch+.4)});
-    if(p.kind==='struct'){          // orange dot in the middle of every cell beyond the floor
-      ctx.fillStyle=v('--orange');var rr=Math.max(.7,Math.min(G.cw,G.ch)*.38);
-      p.cells.forEach(function(c){if(c.struct_beyond){var q=px(p,c);ctx.beginPath();ctx.arc(q[0]+G.cw/2,q[1]+G.ch/2,rr,0,6.283);ctx.fill()}});
-    }
     drawAxes(p);
     if(hover&&hover.year===p.year){var c=p.cells[hover.idx],q=px(p,c);ctx.strokeStyle=v('--ink');ctx.lineWidth=2;ctx.strokeRect(q[0]-1,q[1]-1,G.cw+2,G.ch+2)}
   }
