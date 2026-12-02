@@ -88,7 +88,7 @@ var markers=[];
   }
   
   function $(id){return document.getElementById(id)}
-  function dark(){var r=document.documentElement.getAttribute('data-theme');return r?r==='dark':window.matchMedia('(prefers-color-scheme:dark)').matches}
+  function dark(){if(window.THEME==='bone')return false;var r=document.documentElement.getAttribute('data-theme');return r?r==='dark':window.matchMedia('(prefers-color-scheme:dark)').matches}
   
   
   //load the actual data
