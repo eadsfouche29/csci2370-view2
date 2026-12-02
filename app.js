@@ -318,6 +318,7 @@ var markers=[];
     ['terrain','flat','below'].forEach(function(k){
       $('base-'+k).addEventListener('change',function(e){
         if(!e.target.checked)return;cur.base=k;
+        var t=controls.target,dy=pivotY(t.x,t.z)-t.y;t.y+=dy;camera.position.y+=dy;controls.update();   // keep pivoting at the noise floor
         buildBase();buildLines();nfLine.visible=cur.nf;r1Line.visible=cur.r1;recolorScene();rebuild();buildMarkers();
       });
     });
@@ -409,11 +410,15 @@ var markers=[];
     var zoom=Math.min(span*.6/(sh/2),w/h*span*.6/(sw/2))/1.04;   // 4% margin
     // without damping, one update() applies and clears any leftover spin from an earlier drag; then place the camera
     controls.enableDamping=false;controls.update();
-    controls.target.set(cx,0,cz);
-    camera.position.set(cx,500,cz+.001);   // the tiny southward offset keeps north at the top of the screen
+    var py=pivotY(cx,cz);
+    controls.target.set(cx,py,cz);
+    camera.position.set(cx,py+500,cz+.001);   // the tiny southward offset keeps north at the top of the screen
     camera.zoom=Math.max(controls.minZoom,Math.min(controls.maxZoom,zoom));camera.updateProjectionMatrix();
     camera.lookAt(controls.target);controls.update();controls.enableDamping=true;
   }
+
+  // the camera rotates around a point at the height of the noise floor above the column base
+  function pivotY(x,z){return baseAt(x,z)+D.meta.noise_floor_plane_z*H}
 
   //change the fire using the toggle
   function switchFire(key){
