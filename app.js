@@ -3,7 +3,7 @@
   var stage=document.getElementById('stage');
   var H=40;               // world height of ratio = 1
   var EXAG=1.5;           // terrain vertical exaggeration (1 = true scale, using the north-south metres per world unit)
-  var cur={fire:'dixie',pal:'heat', enc:'alpha', w:.8,year:2022,sev:{1:true,2:true,3:true},nf:true,r1:true,img:true,per:true,base:'below'};   // base: where columns start: 'terrain' (on the ground), 'flat' (level above the terrain), 'below' (level plane under the terrain)
+  var cur={fire:'dixie',pal:'heat', enc:'alpha', w:.8,year:2022,sev:{1:true,2:true,3:true},nf:true,r1:true,img:true,per:true};
   
   //choose fire
   var FIRES={
@@ -116,19 +116,11 @@ var markers=[];
     var e=h[j*c+i]*(1-u)*(1-v)+h[j*c+i+1]*u*(1-v)+h[(j+1)*c+i]*(1-u)*v+h[(j+1)*c+i+1]*u*v;
     return (e-dm.min_m)/dm.m_per_unit_ns*EXAG;
   }
-  // Column base. 'terrain': the ground under the cell centre. 'flat': one level just above the highest ground under the
-  // cell grid. 'below': one level plane at the lowest point of the scene (y = 0), under the terrain; the ground (and the
-  // terrain's side walls) hide each column until it rises above the surface. In both flat modes all columns share a base,
-  // so column tops and the flat reference lines compare directly.
-  function flatY(){
-    var B=D.base;if(B.flatY!=null)return B.flatY;
-    var g=D.meta.grid,s=B.scene,dm=B.dem,k=dm.per_cell,mx=0;
-    for(var j=Math.max(0,-s[1]*k);j<=Math.min(dm.rows-1,(g.ny-s[1])*k);j++)
-      for(var i=Math.max(0,-s[0]*k);i<=Math.min(dm.cols-1,(g.nx-s[0])*k);i++)mx=Math.max(mx,dm.h[j*dm.cols+i]);
-    return B.flatY=(mx-dm.min_m)/dm.m_per_unit_ns*EXAG+1;
-  }
-  function baseAt(x,z){return cur.base==='flat'?flatY():cur.base==='below'?0:groundAt(x,z)}
-  function floorAt(x,z){return cur.base==='flat'?flatY():groundAt(x,z)}   // where the grid and axis labels sit (visible, never buried)
+  // Columns all start from one level plane at the lowest point of the scene (y = 0), under the terrain; the ground (and
+  // the terrain's side walls) hide each column until it rises above the surface. A shared base keeps column tops and the
+  // flat reference lines directly comparable.
+  function baseAt(x,z){return 0}
+  function floorAt(x,z){return groundAt(x,z)}   // where the grid and axis labels sit (visible, never buried)
   function cellGround(c){return baseAt(c.ix+.5,(D.meta.grid.ny-1-c.iy)+.5)}   // base of a cell's column
   function drape(pts,lift,step,fn){   // [x,z,x,z,...] -> [x,y,z,...] following the terrain, densified to `step`
     var out=[];step=step||.25;fn=fn||groundAt;
@@ -315,13 +307,6 @@ var markers=[];
     // base map toggles
     $('tgImg').addEventListener('change',function(e){cur.img=e.target.checked;setImagery()});
     $('tgPer').addEventListener('change',function(e){cur.per=e.target.checked;perimeter.visible=cur.per});
-    ['terrain','flat','below'].forEach(function(k){
-      $('base-'+k).addEventListener('change',function(e){
-        if(!e.target.checked)return;cur.base=k;
-        var t=controls.target,dy=pivotY(t.x,t.z)-t.y;t.y+=dy;camera.position.y+=dy;controls.update();   // keep pivoting at the noise floor
-        buildBase();buildLines();nfLine.visible=cur.nf;r1Line.visible=cur.r1;recolorScene();rebuild();buildMarkers();
-      });
-    });
 
     // reference line toggles
     $('tgNf').addEventListener('change',function(e){cur.nf=e.target.checked;nfLine.visible=cur.nf;$('nf-l').style.display=cur.nf?'block':'none'});
