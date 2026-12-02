@@ -47,3 +47,11 @@ input[type=range]{width:100%;accent-color:var(--ink)}
 h1 select{font:inherit;color:inherit;background:transparent;border:0;border-bottom:2px dashed var(--line);border-radius:0;padding:0 2px;cursor:pointer}
 h1 select:hover{border-bottom-color:var(--ink)}
 h1 select option{background:var(--bg);color:var(--ink)}
+
+
+/* back link to View 1 */
+.back{display:inline-flex;align-items:center;gap:6px;margin:0 0 6px;color:var(--mut);font-size:13px;font-weight:600;text-decoration:none}
+.back span{font-size:16px;line-height:1}
+.back:hover{color:var(--ink)}
+.study .back{display:none}                     /* study participants stay on this view */
+
