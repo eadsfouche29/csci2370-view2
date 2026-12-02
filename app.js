@@ -3,7 +3,7 @@
   var stage=document.getElementById('stage');
   var H=40;               // world height of ratio = 1
   var EXAG=1.5;           // terrain vertical exaggeration (1 = true scale, using the north-south metres per world unit)
-  var cur={fire:'dixie',pal:'heat', enc:'alpha', w:.8,year:2022,sev:{1:true,2:true,3:true},nf:true,r1:true,img:true,per:true,base:'terrain'};   // base: where columns start: 'terrain' (on the ground), 'flat' (level above the terrain), 'below' (level plane under the terrain)
+  var cur={fire:'dixie',pal:'heat', enc:'alpha', w:.8,year:2022,sev:{1:true,2:true,3:true},nf:true,r1:true,img:true,per:true,base:'below'};   // base: where columns start: 'terrain' (on the ground), 'flat' (level above the terrain), 'below' (level plane under the terrain)
   
   //choose fire
   var FIRES={
