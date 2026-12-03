@@ -6,7 +6,7 @@
     <!--BODY-->
     <div class="v2">
     <main>
-    <a class="back" id="back" href="https://eadsfouche29.github.io/csci2370-view1/"><span aria-hidden="true">←</span> California overview (View 1)</a>
+    <a class="back" id="back" href="https://eadsfouche29.github.io/csci2370-view1/"><span aria-hidden="true">←</span> California overview</a>
     <!-- <h1><select id="fire" aria-label="Choose fire"><option value="dixie">Dixie Fire</option><option value="north">North Complex Fire</option></select>: Structural vs Greenness Recovery</h1> -->
 
     <h1><select id="fire" aria-label="Choose fire">
@@ -17,8 +17,6 @@
         <option value="caldor">Caldor Fire</option>
         <option value="castle">Castle Fire</option>
       </select>: Structural Loss vs Greenness Recovery</h1>
-
-    <p class="sub" id="key-msg" style="border-left:3px solid #8FD16A;padding:6px 10px;margin:8px 0"><b>How to read it:</b> a tall bar (high structural loss) that is also green (high NDVI ratio) marks an area where greenness is outpacing structural recovery.</p>
 
     <p class="sub">Each column is one 1/120° cell.<br><b>Height</b> = <span id="ht-desc">structural loss (1 − GEDI RH95 post/pre). A flat tile means no loss; empty ground means no data.</span><br><b>Color</b> = greenness recovery (NDVI post/pre).<br><b>Burn severity</b> (MTBS: high, moderate, low) = solid, wireframe and faint wireframe columns.</p>
     <p class="sub" id="rt-desc"><b>Noise zone:</b> the red zone marks how much structure could be lost just from GEDI sampling error. Columns that rise above the zone indicate real loss. Columns that stay inside it could simply be noise.</p>
@@ -39,11 +37,6 @@
         <label class="tg"><input type="checkbox" id="sev2" checked><span id="sevtxt2">Moderate (wireframe)</span></label>
         <label class="tg"><input type="checkbox" id="sev3" checked><span id="sevtxt3">Low (faint wireframe)</span></label>
         <label class="tg"><input type="checkbox" id="tgBelow"> <span id="below-t">Only cells above the noise zone</span></label></section>
-    <section><h2>Base map</h2>
-        <label class="tg"><input type="checkbox" id="tgImg" checked>Landsat imagery (summer of slider year)</label>
-        <label class="tg"><input type="checkbox" id="tgPer" checked>MTBS fire perimeter</label>
-        <div class="stat" id="imgNote"></div>
-        <div class="stat">Columns rise from a level plane below the terrain and show once above ground. Terrain: ~60 m DEM, 1.5× vertical exaggeration</div></section>
     <section><h2>This year</h2><div id="stats"></div></section>
     <div id="yrNote" class="stat" style="color:#D9480F"></div>
 

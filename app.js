@@ -186,7 +186,6 @@ var markers=[];
   function setImagery(){   // drape this year's Landsat image (or plain grey) on the terrain
     var key=cur.fire,year=cur.year;
     var L=(D.base.landsat||{})[year];
-    $('imgNote').textContent=cur.img&&L?'Landsat 8/9 summer '+year+' composite ('+L.scenes+' scenes, '+L.first.slice(5)+' to '+L.last.slice(5)+')':'';
     if(!cur.img||!L){terrainMat.map=null;terrainMat.color.set(TERRAIN_PLAIN);terrainMat.needsUpdate=true;return}
     landsatTex(key,year,function(t){
       if(key!==cur.fire||year!==cur.year||!cur.img)return;   // the user moved on while it loaded
@@ -251,7 +250,7 @@ var markers=[];
     if(STUDY){                                  // study mode: nothing the 2D baseline cannot show
       var hide=function(id){var e=$(id);if(e)e.style.display='none'};
       var st=$('stats');if(st){var sc=st.closest('section');(sc||st).style.display='none'}   // the stats would answer the questions
-      hide('rt-desc');hide('key-msg');hide('yrNote');                                         // explanations are given in the survey, to both views alike
+      hide('rt-desc');hide('yrNote');                                         // explanations are given in the survey, to both views alike
       var fs=$('fire');if(fs){fs.disabled=true;fs.style.appearance='none';fs.style.border='0';fs.style.background='none';fs.style.color='inherit';fs.style.font='inherit'}
     }
     setIgnition();
@@ -324,8 +323,6 @@ var markers=[];
     $('tgBelow').addEventListener('change',function(e){cur.below=e.target.checked;rebuild();buildMarkers()});
   
     // base map toggles
-    $('tgImg').addEventListener('change',function(e){cur.img=e.target.checked;setImagery()});
-    $('tgPer').addEventListener('change',function(e){cur.per=e.target.checked;perimeter.visible=cur.per});
 
     // noise zone toggle
     $('tgNf').addEventListener('change',function(e){cur.nf=e.target.checked;applyNf()});
