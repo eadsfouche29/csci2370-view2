@@ -3,7 +3,7 @@
   var stage=document.getElementById('stage');
   var H=40;               // world height of ratio = 1
   var EXAG=1.5;           // terrain vertical exaggeration (1 = true scale, using the north-south metres per world unit)
-  var cur={fire:'dixie',pal:'heat', enc:'alpha', w:.8,year:2022,sev:{1:true,2:true,3:true},nf:true,r1:true,img:true,per:true};
+  var cur={fire:'dixie',pal:'heat',w:.8,year:2022,sev:{1:true,2:true,3:true},nf:true,below:false,img:true,per:true};
   
   //choose fire
   var FIRES={
@@ -26,23 +26,15 @@ var STUDY_CELLS={                                           // [ix,iy] of the ce
 };
 var markers=[];
   
-  var ENC={ //various encoding for severity to play around with
-    alpha:  {1:{op:1,  wire:false,n:1}, 2:{op:.55,wire:false,n:1}, 3:{op:.2, wire:false,n:1}},
-    //wire:   {1:{op:1,  wire:false,n:1}, 2:{op:0.9,  wire:true, n:3}, 3:{op:.3,wire:true, n:1}},
-    
-    wire:  {1:{op:1,  wire:false,n:1},
-           2:{op:1,  wire:true, n:1, clean:true, rings:8, cols:2},
-           //3:{op:.35,wire:true, n:1, clean:true, rings:0}},
-           3:{op:1, wire:true, n:1, clean:true, rings:0, fill:.65}},
-    density:{1:{op:1,  wire:true, n:4}, 2:{op:1,  wire:true, n:2}, 3:{op:1,  wire:true, n:1}}
+  // severity encoding: mesh + wireframe (the only one kept)
+  var ENC={
+    1:{op:1,wire:false,n:1},                                                      // high: solid
+    2:{op:1,wire:true,n:1,clean:true,rings:8,cols:2,top:3,fill:.65},              // moderate: wireframe
+    3:{op:1,wire:true,n:1,clean:true,rings:0,fill:.4}                             // low: faint wireframe
   };
-  var LEG={ //which encoding?
-    alpha:  ['High (solid)','Moderate (half transparent)','Low (mostly transparent)'],
-    wire:   ['High (solid mesh)','Moderate (wireframe)','Low (faint wireframe)'],
-    density:['High (dense wireframe)','Moderate (medium wireframe)','Low (sparse wireframe)']
-  };
+  var LEG=['High (solid mesh)','Moderate (wireframe)','Low (faint wireframe)'];
   
-  var D=null,Y=null,scene,camera,renderer,controls,meshes=[],cellsByMesh=[],extras=[],gridGroup,nfLine,r1Line,raycaster=new THREE.Raycaster(),mouse=new THREE.Vector2();
+  var D=null,Y=null,scene,camera,renderer,controls,meshes=[],cellsByMesh=[],extras=[],gridGroup,nfLine,raycaster=new THREE.Raycaster(),mouse=new THREE.Vector2();
   
   //two color options to play around with 
   var PALETTES={
@@ -65,7 +57,21 @@ var markers=[];
     return R[R.length-1][1].clone();
   }
   
-  function edgeLines(cs,m,rp,op,rings,cols){
+  // bar height = structural loss = 1 - structural ratio (a fully recovered cell, or one that gained structure, is a thin flat tile)
+  function hOf(c){return Math.max(1,Math.min(1,Math.max(0,1-c.sr))*H)}   // minimum 1 unit: a cell with no loss is a thin flat tile, so it never looks like missing data
+  function thrLoss(){return 1-D.meta.noise_floor_plane_z}      // loss at the threshold (0.38 for Dixie)
+  function T(){
+    var v=D?thrLoss().toFixed(2):'';
+    return {
+      key:'could-be-noise zone (loss below '+v+')',
+      stat:'rise above the noise zone (loss above '+v+')',
+      share:'Share of cells above the noise zone',
+      line:'Noise zone: loss below <b>'+v+'</b>'
+    };
+  }
+  function applyText(){var e=$('nf-t');if(e)e.textContent=T().key}
+
+  function edgeLines(cs,m,rp,op,rings,cols,top){
     var E=[[0,0,0,1,0,0],[1,0,0,1,0,1],[1,0,1,0,0,1],[0,0,1,0,0,0],
            [0,1,0,1,1,0],[1,1,0,1,1,1],[1,1,1,0,1,1],[0,1,1,0,1,0],
            [0,0,0,0,1,0],[1,0,0,1,1,0],[1,0,1,1,1,1],[0,0,1,0,1,1]];
@@ -73,9 +79,11 @@ var markers=[];
       E.push([0,f,0,1,f,0],[1,f,0,1,f,1],[1,f,1,0,f,1],[0,f,1,0,f,0]);}
     for(var j=1;j<=(cols||0);j++){var f=j/(cols+1);   // extra vertical lines on each of the 4 faces
             E.push([f,0,0,f,1,0],[f,0,1,f,1,1],[0,0,f,0,1,f],[1,0,f,1,1,f]);}
+    for(var j=1;j<=(top||0);j++){var f=j/(top+1);    // stripes across the top face
+      E.push([0,1,f,1,1,f]);}
     var pos=[],col=[];
     cs.forEach(function(c){
-      var hh=Math.max(.15,c.sr_plot*H),x0=c.ix+.5-cur.w/2,z0=(m.grid.ny-1-c.iy)+.5-cur.w/2,y0=cellGround(c);
+      var hh=hOf(c),x0=c.ix+.5-cur.w/2,z0=(m.grid.ny-1-c.iy)+.5-cur.w/2,y0=cellGround(c);
       var k=ramp((c.nr-rp[0])/(rp[1]-rp[0]));
       E.forEach(function(e){for(var i=0;i<2;i++){
         pos.push(x0+e[i*3]*cur.w,y0+e[i*3+1]*hh,z0+e[i*3+2]*cur.w);col.push(k.r,k.g,k.b);}});
@@ -231,7 +239,14 @@ var markers=[];
     // (top brightest; the south face (key light) > north (fill) > east > west). Relative shading only, the colors stay the same hue.
     buildLights();
     buildTerrain();buildPerimeter();buildBase();buildLines();buildSlider();buildPanel();
-    stage.insertAdjacentHTML('beforeend','<div class="lbl" id="nf-l">noise floor (R = '+(1-m.rh95_floor).toFixed(2)+')</div><div class="lbl" id="r1-l">R = 1 (no change)</div><div id="tip"></div><div id="nodata"></div>');
+    var box='position:absolute;z-index:3;pointer-events:none;font-size:12px;line-height:1.35;padding:5px 8px;border-radius:6px;background:rgba(128,128,128,.14);';
+    stage.insertAdjacentHTML('beforeend',
+      '<div id="key" style="'+box+'right:8px;bottom:8px">'+
+        '<div id="nf-l"><span style="display:inline-block;width:11px;height:11px;margin-right:6px;vertical-align:-1px;background:rgba(224,49,49,.35);border:1px solid #E03131"></span><span id="nf-t"></span></div>'+
+        '<div id="flat-l"><span style="display:inline-block;width:11px;height:3px;margin-right:6px;vertical-align:3px;background:#8FD16A;border:1px solid #0B5A32"></span>flat tile = no structural loss</div>'+
+      '</div>'+
+      '<div id="tip"></div><div id="nodata"></div>');
+    applyText();
     setIgnition();
     setYear(cur.year);
     window.addEventListener('resize',onResize);
@@ -240,7 +255,7 @@ var markers=[];
     var mq=window.matchMedia('(prefers-color-scheme:dark)');if(mq.addEventListener)mq.addEventListener('change',recolorScene);
     recolorScene();animate();
   }
-  function recolorScene(){var d=dark();if(gridGroup){gridGroup.children.forEach(function(o){o.material.color.set(d?0x4a5560:0x9aa3ae)})}if(r1Line)r1Line.material.color.set(d?0xe6eaf0:0x1f2a37)}
+  function recolorScene(){var d=dark();if(gridGroup){gridGroup.children.forEach(function(o){o.material.color.set(d?0x4a5560:0x9aa3ae)})}}
   function buildBase(){
     if(gridGroup)scene.remove(gridGroup);
     var g=D.meta.grid;gridGroup=new THREE.Group();
@@ -253,15 +268,34 @@ var markers=[];
     scene.add(gridGroup);
     buildAxis();
   }
-  // reference outline at ratio height y above the ground: it follows the terrain along the grid edge,
-  // so it stays at the same height above the ground as a column of that ratio would reach
-  function rect(y,mat){var g=D.meta.grid,p=drape([0,0,g.nx,0,g.nx,g.ny,0,g.ny,0,0],y,.5,baseAt);var geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(p,3));var l=new THREE.Line(geo,mat);l.computeLineDistances();return l}
   function buildLines(){
-    if(nfLine)scene.remove(nfLine);if(r1Line)scene.remove(r1Line);
-    var m=D.meta;
-    nfLine=rect(m.noise_floor_plane_z*H,new THREE.LineDashedMaterial({color:0xD9480F,dashSize:4,gapSize:3}));
-    r1Line=rect(m.r1_plane_z*H,new THREE.LineDashedMaterial({color:0x1f2a37,dashSize:4,gapSize:3}));
-    scene.add(nfLine);scene.add(r1Line);
+    if(nfLine){scene.remove(nfLine);nfLine.traverse(function(o){if(o.geometry){o.geometry.dispose();o.material.dispose()}})}
+    var m=D.meta,g=m.grid;
+    // noise zone: a 20% opaque red slab from the column base (the plane below the terrain) up to the loss threshold
+    var top=thrLoss()*H;
+    nfLine=new THREE.Mesh(
+      new THREE.BoxGeometry(g.nx,top,g.ny),
+      new THREE.MeshBasicMaterial({color:0xE8222A,transparent:true,opacity:.2,depthWrite:false})
+    );
+    // faint outline along the edges of the zone, so the threshold height is easy to see
+    nfLine.add(new THREE.LineSegments(new THREE.EdgesGeometry(nfLine.geometry),new THREE.LineBasicMaterial({color:0xE8222A,transparent:true,opacity:.4})));
+    // lid: a brighter sheet at the threshold height, with a faint grid, so the ceiling of the zone is easy to see
+    var lid=new THREE.Mesh(new THREE.PlaneGeometry(g.nx,g.ny),new THREE.MeshBasicMaterial({color:0xE8222A,transparent:true,opacity:.2,side:THREE.DoubleSide,depthWrite:false}));
+    lid.rotation.x=-Math.PI/2;lid.position.y=top/2;
+    nfLine.add(lid);
+    var gp=[],gs=10,gy=top/2;
+    for(var x=0;x<=g.nx;x+=gs){gp.push(x-g.nx/2,gy,-g.ny/2,x-g.nx/2,gy,g.ny/2)}
+    for(var z=0;z<=g.ny;z+=gs){gp.push(-g.nx/2,gy,z-g.ny/2,g.nx/2,gy,z-g.ny/2)}
+    var ggeo=new THREE.BufferGeometry();ggeo.setAttribute('position',new THREE.Float32BufferAttribute(gp,3));
+    nfLine.add(new THREE.LineSegments(ggeo,new THREE.LineBasicMaterial({color:0xE8222A,transparent:true,opacity:.35})));
+    nfLine.position.set(g.nx/2,baseAt(0,0)+top/2,g.ny/2);
+    nfLine.renderOrder=3;
+    scene.add(nfLine);
+  }
+  function applyNf(){
+    nfLine.visible=cur.nf;
+    extras.forEach(function(o){if(o.userData.ring)o.visible=cur.nf});
+    $('nf-l').style.display=cur.nf?'block':'none';
   }
   function buildSlider(){
     var s=D.meta.slider,el=$('yr'),tk=$('ticks');
@@ -291,26 +325,19 @@ var markers=[];
       });
     });
   
-    // severity encoding toggle (separate loop, not inside the one above)
-    ['alpha','wire','density'].forEach(function(k){
-      $('enc-'+k).addEventListener('change',function(e){
-        if(!e.target.checked)return;
-        cur.enc=k;
-        [1,2,3].forEach(function(t){$('sevtxt'+t).textContent=LEG[k][t-1]});
-        rebuild();
-      });
-    });
-  
     // severity checkboxes
-    [1,2,3].forEach(function(t){$('sev'+t).addEventListener('change',function(e){cur.sev[t]=e.target.checked;rebuild()})});
+    [1,2,3].forEach(function(t){
+      $('sev'+t).addEventListener('change',function(e){cur.sev[t]=e.target.checked;rebuild()});
+      $('sevtxt'+t).textContent=LEG[t-1];
+    });
+    $('tgBelow').addEventListener('change',function(e){cur.below=e.target.checked;rebuild();buildMarkers()});
   
     // base map toggles
     $('tgImg').addEventListener('change',function(e){cur.img=e.target.checked;setImagery()});
     $('tgPer').addEventListener('change',function(e){cur.per=e.target.checked;perimeter.visible=cur.per});
 
-    // reference line toggles
-    $('tgNf').addEventListener('change',function(e){cur.nf=e.target.checked;nfLine.visible=cur.nf;$('nf-l').style.display=cur.nf?'block':'none'});
-    $('tgR1').addEventListener('change',function(e){cur.r1=e.target.checked;r1Line.visible=cur.r1;$('r1-l').style.display=cur.r1?'block':'none'});
+    // noise zone toggle
+    $('tgNf').addEventListener('change',function(e){cur.nf=e.target.checked;applyNf()});
   
     // legend numbers under the color ramp
     var m=D.meta;
@@ -343,7 +370,7 @@ var markers=[];
         var ix=set[k][0],iy=set[k][1];
         var c=D.cells.filter(function(c){return c.year===cur.year&&c.ix===ix&&c.iy===iy})[0];
         if(!c)return;
-        var hh=Math.max(.15,c.sr_plot*H);                       // top of that cell's bar
+        var hh=hOf(c);                                          // top of that cell's bar
         var el=document.createElement('div');el.className='lbl mk';el.textContent=k;stage.appendChild(el);
         markers.push({el:el,v:new THREE.Vector3(ix+.5,cellGround(c)+hh+3,(D.meta.grid.ny-1-iy)+.5)});
       });
@@ -402,8 +429,8 @@ var markers=[];
     camera.lookAt(controls.target);controls.update();controls.enableDamping=true;
   }
 
-  // the camera rotates around a point at the height of the noise floor above the column base
-  function pivotY(x,z){return baseAt(x,z)+D.meta.noise_floor_plane_z*H}
+  // the camera rotates around a point at the top of the noise zone
+  function pivotY(x,z){return baseAt(x,z)+thrLoss()*H}
 
   //change the fire using the toggle
   function switchFire(key){
@@ -411,8 +438,7 @@ var markers=[];
       D=d;cur.fire=key;
       var g=D.meta.grid,cx=g.nx/2,cz=g.ny/2;
       buildTerrain();buildPerimeter();buildBase();buildLines();buildSlider();
-      nfLine.visible=cur.nf;r1Line.visible=cur.r1;recolorScene();
-      $('nf-l').textContent='noise floor (R = '+(1-D.meta.rh95_floor).toFixed(2)+')';
+      applyText();applyNf();recolorScene();
       onResize();
       homeView();aimLights();
       setIgnition();
@@ -423,31 +449,38 @@ var markers=[];
   function rebuild(){
     meshes.forEach(function(m){scene.remove(m);m.geometry.dispose();m.material.dispose()});meshes=[];cellsByMesh=[];
     extras.forEach(function(o){scene.remove(o);o.geometry.dispose();o.material.dispose()});extras=[];
-    var m=D.meta,rp=m.ndvi_ramp;
+    var m=D.meta,rp=m.ndvi_ramp,thrY=thrLoss()*H,rings=[];
     [1,2,3].forEach(function(t){
       if(!cur.sev[t])return;
-      var cs=D.cells.filter(function(c){return c.year===cur.year&&c.tier===t});
+      var cs=D.cells.filter(function(c){return c.year===cur.year&&c.tier===t&&(!cur.below||c.struct_beyond)});
       if(!cs.length)return;
-      var st=ENC[cur.enc][t];
-      var clean=!!st.clean;   // clean outline (+ rings) instead of a three.js wireframe
-      var geo=new THREE.BoxGeometry(1,1,1,st.n,st.n,st.n);geo.translate(0,.5,0);
+      var st=ENC[t],clean=!!st.clean;   // clean outline (+ rings) instead of a three.js wireframe
+      var geo=new THREE.BoxGeometry(1,1,1);geo.translate(0,.5,0);
       var mat=clean
         ? new THREE.MeshBasicMaterial({colorWrite:!!st.fill,transparent:!!st.fill,opacity:st.fill||1,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})
-        : st.wire
-          ? new THREE.MeshBasicMaterial({wireframe:true,transparent:st.op<1,opacity:st.op})
-          : new THREE.MeshLambertMaterial({transparent:st.op<1,opacity:st.op,depthWrite:st.op===1});
+        : new THREE.MeshLambertMaterial();
       var im=new THREE.InstancedMesh(geo,mat,cs.length),dm=new THREE.Object3D();
       cs.forEach(function(c,i){
-        var hh=Math.max(.15,c.sr_plot*H);
-        dm.position.set(c.ix+.5,cellGround(c),(m.grid.ny-1-c.iy)+.5);dm.scale.set(cur.w,hh,cur.w);dm.updateMatrix();im.setMatrixAt(i,dm.matrix);
+        dm.position.set(c.ix+.5,cellGround(c),(m.grid.ny-1-c.iy)+.5);dm.scale.set(cur.w,hOf(c),cur.w);dm.updateMatrix();im.setMatrixAt(i,dm.matrix);
         im.setColorAt(i,ramp((c.nr-rp[0])/(rp[1]-rp[0])));
       });
       im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;
       im.renderOrder=st.wire?1:0;
       im.castShadow=true;   // columns throw shadows on the ground but never receive them, so their NDVI colours stay true
       scene.add(im);meshes.push(im);cellsByMesh.push(cs);
-      if(clean){var L=edgeLines(cs,m,rp,st.op,st.rings||0,st.cols||0);scene.add(L);extras.push(L);}
+      cs.forEach(function(c){if(hOf(c)>thrY)rings.push([c.ix+.5,(m.grid.ny-1-c.iy)+.5,cellGround(c)])});
+      if(clean){var L=edgeLines(cs,m,rp,st.op,st.rings||0,st.cols||0,st.top||0);scene.add(L);extras.push(L);}
     });
+    // a thin red ring around every column at exactly the threshold height (only columns that rise above the zone get one)
+    if(rings.length){
+      var rp2=[],hw=cur.w*1.03/2;
+      rings.forEach(function(r){var x0=r[0]-hw,x1=r[0]+hw,z0=r[1]-hw,z1=r[1]+hw,y=r[2]+thrY;
+        rp2.push(x0,y,z0,x1,y,z0, x1,y,z0,x1,y,z1, x1,y,z1,x0,y,z1, x0,y,z1,x0,y,z0)});
+      var rg=new THREE.BufferGeometry();rg.setAttribute('position',new THREE.Float32BufferAttribute(rp2,3));
+      var rl=new THREE.LineSegments(rg,new THREE.LineBasicMaterial({color:0xE8222A}));
+      rl.userData.ring=true;rl.renderOrder=5;scene.add(rl);extras.push(rl);
+    }
+    if(nfLine)applyNf();
   }
   
   function stats(){
@@ -467,9 +500,9 @@ var markers=[];
     el.innerHTML='<div class="stat"><b>'+s.burned_cells+'</b> burned cells · <b>'+s.reference_cells+'</b> reference cells</div>'+
     '<div class="stat">Median structural ratio (burned): <b>'+(+s.median_sr||0).toFixed(2)+'</b></div>'+
     '<div class="stat">Median NDVI ratio (burned): <b>'+(+s.median_nr||0).toFixed(2)+'</b></div>'+
-    '<div class="stat">Noise floor: <b>'+(1-D.meta.rh95_floor).toFixed(2)+'</b> (structure ratio below this is beyond GEDI sampling noise)</div>'+
-    '<div class="stat"><b>'+pct+'%</b> of burned cells ('+nb+' of '+cs.length+') show real structural loss</div>'+
-    '<div class="stat">By severity: high <b>'+share(1)+'</b> · moderate <b>'+share(2)+'</b> · low <b>'+share(3)+'</b></div>';
+    '<div class="stat">'+T().line+'</div>'+
+    '<div class="stat"><b>'+pct+'%</b> of burned cells ('+nb+' of '+cs.length+') '+T().stat+'.</div>'+
+    '<div class="stat">'+T().share+': high severity <b>'+share(1)+'</b> · moderate <b>'+share(2)+'</b> · low <b>'+share(3)+'</b></div>';
   }
   
   function cellKm(lat){var h=111.2/120,w=h*Math.cos(lat*Math.PI/180);return [w,h,w*h]} //this is an approximation
@@ -481,23 +514,16 @@ var markers=[];
     raycaster.setFromCamera(mouse,camera);
     var hit=raycaster.intersectObjects(meshes,false)[0],tip=$('tip');
     if(!hit||hit.instanceId==null){tip.style.display='none';return}
-    var c=cellsByMesh[meshes.indexOf(hit.object)][hit.instanceId];
-    tip.innerHTML='<b>'+c.sev+' severity</b><br>Structural ratio: '+c.sr.toFixed(2)+(c.clipped?' (clipped in plot)':'')+(c.struct_beyond?' · beyond floor':' · inside floor')+'<br>NDVI ratio: '+c.nr.toFixed(2);
-    tip.style.display='block';var sr=stage.getBoundingClientRect();
-    tip.style.left=Math.min(e.clientX-sr.left+14,sr.width-240)+'px';tip.style.top=Math.max(4,e.clientY-sr.top+14)+'px';
-    
-    //for the lat/long labels
     var c=cellsByMesh[meshes.indexOf(hit.object)][hit.instanceId],k=cellKm(c.lat);
-    tip.innerHTML='<b>'+c.sev+' severity</b><br>Structural ratio: '+c.sr.toFixed(2)+(c.clipped?' (clipped in plot)':'')+(c.struct_beyond?' · beyond floor':' · inside floor')+'<br>NDVI ratio: '+c.nr.toFixed(2)
+    var floorTxt=STUDY?'':(c.struct_beyond?' · above the noise zone':' · inside the noise zone');   // hidden in study mode
+    tip.innerHTML='<b>'+c.sev+' severity</b><br>Structural loss: '+Math.max(0,1-c.sr).toFixed(2)+' (ratio '+c.sr.toFixed(2)+')'+floorTxt+'<br>NDVI ratio: '+c.nr.toFixed(2)
       +'<br> Cell Center: '+Math.abs(c.lat).toFixed(3)+'°N, '+Math.abs(c.lon).toFixed(3)+'°W'
       +'<br>Cell spans '+k[0].toFixed(2)+' × '+k[1].toFixed(2)+' km ('+k[2].toFixed(2)+' km²)';
+    tip.style.display='block';var sr=stage.getBoundingClientRect();
+    tip.style.left=Math.min(e.clientX-sr.left+14,sr.width-240)+'px';tip.style.top=Math.max(4,e.clientY-sr.top+14)+'px';
   }
   function proj(v){var p=v.clone().project(camera);var w=stage.clientWidth,h=stage.clientHeight;return [(p.x*.5+.5)*w,(-p.y*.5+.5)*h]}
   function placeLabels(){
-    var g=D.meta.grid,g0=baseAt(g.nx,0),a=proj(new THREE.Vector3(g.nx,g0+D.meta.noise_floor_plane_z*H,0)),b=proj(new THREE.Vector3(g.nx,g0+D.meta.r1_plane_z*H,0));
-    var n=$('nf-l'),r=$('r1-l');n.style.left=a[0]+'px';n.style.top=a[1]+'px';r.style.left=b[0]+'px';r.style.top=b[1]+'px';
-    var tilted=controls.getPolarAngle()>.2;   // looking (nearly) straight down, both labels land on the same corner: hide them
-    n.style.display=cur.nf&&tilted?'block':'none';r.style.display=cur.r1&&tilted?'block':'none';
     markers.forEach(function(a){var p=proj(a.v);a.el.style.left=p[0]+'px';a.el.style.top=p[1]+'px'});
     axis.forEach(function(a){var p=proj(a.v);a.el.style.left=p[0]+'px';a.el.style.top=p[1]+'px'});
   }
