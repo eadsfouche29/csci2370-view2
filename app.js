@@ -3,7 +3,7 @@
   var stage=document.getElementById('stage');
   var H=40;               // world height of ratio = 1
   var EXAG=1.5;           // terrain vertical exaggeration (1 = true scale, using the north-south metres per world unit)
-  var cur={fire:'dixie',pal:'heat',w:.8,year:2022,sev:{1:true,2:true,3:true},nf:true,below:false,img:true,per:true};
+  var cur={fire:'dixie',pal:'heat',w:.75,year:2022,sev:{1:true,2:true,3:true},nf:true,below:false,img:true,per:true};
   
   //choose fire
   var FIRES={
@@ -107,6 +107,7 @@ var markers=[];
       fetch('data/base_'+key+'.json').then(function(r){return r.json()})
     ]).then(function(a){
       var d=a[0];d.base=a[1];
+      if(STUDY)d.meta.slider=d.meta.slider.filter(function(y){return y.year===2022||y.year===2025});   // study: only 2022 and 2025, like the 2D baseline
       return fetch(d.base.dem.file).then(function(r){return r.arrayBuffer()}).then(function(buf){
         d.base.dem.h=new Uint16Array(buf);cache[key]=d;return d});
     });
@@ -247,6 +248,12 @@ var markers=[];
       '</div>'+
       '<div id="tip"></div><div id="nodata"></div>');
     applyText();
+    if(STUDY){                                  // study mode: nothing the 2D baseline cannot show
+      var hide=function(id){var e=$(id);if(e)e.style.display='none'};
+      var st=$('stats');if(st){var sc=st.closest('section');(sc||st).style.display='none'}   // the stats would answer the questions
+      hide('rt-desc');hide('key-msg');hide('yrNote');                                         // explanations are given in the survey, to both views alike
+      var fs=$('fire');if(fs){fs.disabled=true;fs.style.appearance='none';fs.style.border='0';fs.style.background='none';fs.style.color='inherit';fs.style.font='inherit'}
+    }
     setIgnition();
     setYear(cur.year);
     window.addEventListener('resize',onResize);
@@ -305,26 +312,10 @@ var markers=[];
   }
   
   function buildPanel(){
-    // column width slider
     $('fire').value=cur.fire;
     $('fire').addEventListener('change',function(e){switchFire(e.target.value)});
-    $('ramp').style.background='linear-gradient(90deg,'+STOPS_CSS[cur.pal]+')'
-    var wi=$('cw');wi.value=cur.w;$('cwv').textContent=cur.w.toFixed(2)+'×';
-    wi.addEventListener('input',function(){cur.w=+wi.value;$('cwv').textContent=cur.w.toFixed(2)+'×';rebuild()});
-  
-    //fire toggle
-    $('fire').addEventListener('change',function(e){switchFire(e.target.value)});
-  
-    // color palette toggle
-    ['green','heat'].forEach(function(k){
-      $('pal-'+k).addEventListener('change',function(e){
-        if(!e.target.checked)return;
-        cur.pal=k;
-        $('ramp').style.background='linear-gradient(90deg,'+STOPS_CSS[cur.pal]+')';
-        rebuild();
-      });
-    });
-  
+    $('ramp').style.background='linear-gradient(90deg,'+STOPS_CSS[cur.pal]+')';
+
     // severity checkboxes
     [1,2,3].forEach(function(t){
       $('sev'+t).addEventListener('change',function(e){cur.sev[t]=e.target.checked;rebuild()});
@@ -350,7 +341,10 @@ var markers=[];
     function buildAxis(){//builds the axes and adds the lat and long labels
       axis.forEach(function(a){a.el.remove()});axis=[];
       var g=D.meta.grid,NLON=4,NLAT=4;   // how many labels on each axis
-      function add(txt,v,cls){var el=document.createElement('div');el.className='lbl ax '+cls;el.textContent=txt;stage.appendChild(el);axis.push({el:el,v:v})}
+      function add(txt,v,cls){var el=document.createElement('div');el.className='lbl ax '+cls;el.textContent=txt;stage.appendChild(el);axis.push({el:el,v:v});return el}
+      // axis titles, just outside the tick labels, so they move, rotate and zoom with the plot
+      add('Longitude (°W)',new THREE.Vector3(g.nx/2,floorAt(g.nx/2,g.ny),g.ny+g.ny*.14),'ax-x').style.fontWeight='700';
+      add('Latitude (°N)',new THREE.Vector3(g.nx+g.nx*.17,floorAt(g.nx,g.ny/2),g.ny/2),'ax-z').style.fontWeight='700';
       for(var i=0;i<NLON;i++){
         var x=(.06+.88*i/(NLON-1))*g.nx,L=g.lon0+(x-.5)/120;
         add(Math.abs(L).toFixed(2)+'°W',new THREE.Vector3(x,floorAt(x,g.ny),g.ny),'ax-x');
